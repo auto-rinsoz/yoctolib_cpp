@@ -1,6 +1,6 @@
 /*********************************************************************
  *
- * $Id: yapi.c 77707 2026-12-22 10:34:25Z seb $
+ * $Id: yapi.c 77709 2026-12-22 11:21:30Z seb $
  *
  * Implementation of public entry points to the low-level API
  *
@@ -4040,8 +4040,8 @@ static void process_http(yThread *thread, HubSt *hub)
                                             if (endl > sizeof(buffer)) {
                                                  // chunk-size line longer than the local buffer: invalid, give up
     +                                            yPopFifo(&(hub->not_fifo), NULL, endl + 2);
-+                                                hub->state = NET_HUB_TOCLOSE;
-+                                                setNotificationConnectionOFF(hub);
+                                                 hub->state = NET_HUB_TOCLOSE;
+                                                 setNotificationConnectionOFF(hub);
                                             } else {
                                                 yPopFifo(&(hub->not_fifo), (u8*) buffer, endl); // get header
                                                 yPopFifo(&(hub->not_fifo),NULL, 2); // drop \r\n
