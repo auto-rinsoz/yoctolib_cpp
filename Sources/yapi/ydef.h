@@ -1,6 +1,6 @@
 /*********************************************************************
  *
- * $Id: ydef.h version 2.1.16695 (build 76695) $
+ * $Id: ydef.h 75757 2026-08-31 07:00:43Z seb $
  *
  * Standard definitions common to all yoctopuce projects
  *
@@ -503,7 +503,7 @@ typedef enum {
 #define YISERR(retcode)   ((retcode) < 0)
 
 // Yoctopuce arbitrary constants
-#define YOCTO_API_VERSION_STR       "2.1"
+#define YOCTO_API_VERSION_STR       "PATCH_WITH_BASE_VERSION"
 #define YOCTO_API_VERSION_BCD       0x201
 #include "yversion.h"
 #define YOCTO_DEFAULT_PORT          4444

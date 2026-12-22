@@ -1,6 +1,6 @@
 /*********************************************************************
  *
- * $Id: yapi.c version 2.1.16695 (build 76695) $
+ * $Id: yapi.c 77707 2026-12-22 10:34:25Z seb $
  *
  * Implementation of public entry points to the low-level API
  *
@@ -1672,7 +1672,7 @@ static u32 unpackHTTPRequest(u8 *data, u32 datalen)
         const u8 *d = p + data_ofs;
         char buffer[128];
         char *pt;
-        const char *ept = buffer + 128;
+        const char *ept = buffer + sizeof(buffer) - 1;
         char c = '\0';
         int decode_chunk = 0;
         while (p < d) {
@@ -1728,6 +1728,9 @@ static u32 unpackHTTPRequest(u8 *data, u32 datalen)
                 }
                 *pt = 0;
                 chunklen = decodeHex(buffer, nbdigit);
+                if (chunklen > (u32)(d - p)) {
+                    break; // truncated or invalid chunk
+                }
                 if (chunklen) {
                     memcpy(w, p, chunklen);
                     w += chunklen;
@@ -2103,7 +2106,7 @@ static int parseJZONAPI(HubSt *hub, ENU_CONTEXT *enus, u8 *data, u32 datalen, ch
 // connect to a network hub and do an enumeration
 // this function will do TCP IO and will do a timeout if
 // the hub is off line.
-// USE NO NOT USE THIS FUNCTION BUT yNetHubEnum INSTEAD
+// DO NOT USE THIS FUNCTION BUT yNetHubEnum INSTEAD
 static int yNetHubEnumEx(HubSt *hub, ENU_CONTEXT *enus, char *errmsg)
 {
     u8 *buffer;
@@ -3633,7 +3636,12 @@ int handleNetNotification(HubSt *hub, yFifoBuf* not_fifo)
 
     // full packet at start of fifo
     size = end - NOTIFY_NETPKT_START_LEN;
-    YASSERT(NOTIFY_NETPKT_MAX_LEN > size, size);
+	if (size > NOTIFY_NETPKT_MAX_LEN) {
+        dbglog("Drop invalid notification (too long :%d)\n", size);
+        yPopFifo(not_fifo, NULL, size + 1);
+        hub->notifAbsPos += size + 1;
+        return 1;
+    }
     yPopFifo(not_fifo,NULL,NOTIFY_NETPKT_START_LEN);
     yPopFifo(not_fifo, (u8*)buffer, size + 1);
     buffer[size] = 0;
@@ -3724,8 +3732,12 @@ int handleNetNotification(HubSt *hub, yFifoBuf* not_fifo)
             return 1;
         }
         *p++ = 0;
+        if (YSTRLEN(p) >= YOCTO_PUBVAL_LEN) {
+            // value does not fit: drop the notification
+            return 1;
+        }
         memset(value, 0,YOCTO_PUBVAL_LEN);
-        memcpy(value, p,YSTRLEN(p));
+        memcpy(value, p, YSTRLEN(p));
 #ifdef DEBUG_NET_NOTIFICATION
         //dbglog("NOTIFY_PKT_FUNCVAL %s : funcid is \"%s\" value \"%s\"\n",serial,funcid,value);
         YSPRINTF(Dbuffer, 512, "FuncVAL  >%s  funcid=%s val=%s (%d)\n",
@@ -3860,8 +3872,9 @@ static void process_http(yThread *thread, HubSt *hub)
 
 #ifdef DEBUG_NET_NOTIFICATION
     char Dbuffer[1024];
-#endif
-    dbglog("hub(%s:%p) start http process\n", hub->url.org_url, hub);
+    sprintfURL(buffer, sizeof(buffer), &hub->url, 1);
+    dbglog("hub(%s:%p) start http process\n", buffer, hub);
+#endif      
     memset(&chunked_not_fifo,0,sizeof(chunked_not_fifo));
     while (!yThreadMustEnd(thread)) {
         // Handle async connections as well in this thread
@@ -4024,22 +4037,32 @@ static void process_http(yThread *thread, HubSt *hub)
                                         u16 endl = ySeekFifo(&(hub->not_fifo), (const u8*)"\r\n", 2, 0, 0, 0);
                                         if (endl !=0xffff){
                                             char buffer[128];
-                                            yPopFifo(&(hub->not_fifo), (u8*) buffer, endl); // get header
-                                            yPopFifo(&(hub->not_fifo),NULL, 2); // drop \r\n
-                                            int chunklen = decodeHex(buffer, endl);
-                                            if (chunklen) {
-                                                chunklen += 2; // include \r\n at the end of chunk
-                                                hub->not_chunk_remaing = chunklen;
-                                                // ensure we have an big enought fifo
-                                                if (chunked_not_fifo_size < chunklen) {
-                                                    if (chunked_not_fifo_size > 0) {
-                                                        yFree(chunked_not_fifo.buff);
-                                                        yFifoCleanup(&chunked_not_fifo);
+                                            if (endl > sizeof(buffer)) {
+                                                 // chunk-size line longer than the local buffer: invalid, give up
+    +                                            yPopFifo(&(hub->not_fifo), NULL, endl + 2);
++                                                hub->state = NET_HUB_TOCLOSE;
++                                                setNotificationConnectionOFF(hub);
+                                            } else {
+                                                yPopFifo(&(hub->not_fifo), (u8*) buffer, endl); // get header
+                                                yPopFifo(&(hub->not_fifo),NULL, 2); // drop \r\n
+                                                u32 chunklen = decodeHex(buffer, endl);
+                                                if (chunklen > 0  && chunklen <= 0x1FFFFFFF) {
+                                                    chunklen += 2; // include \r\n at the end of chunk
+                                                    hub->not_chunk_remaing = (int)chunklen;
+                                                    // ensure we have an big enought fifo
+                                                    if (chunked_not_fifo_size < chunklen) {
+                                                        if (chunked_not_fifo_size > 0) {
+                                                            yFree(chunked_not_fifo.buff);
+                                                            yFifoCleanup(&chunked_not_fifo);
+                                                        }
+                                                        u8* ptr = yMalloc(chunklen);
+                                                        yFifoInit(&chunked_not_fifo, ptr, chunklen);
                                                     }
-                                                    u8* ptr = yMalloc(chunklen);
-                                                    yFifoInit(&chunked_not_fifo, ptr, chunklen);
+                                                    yFifoEmpty(&chunked_not_fifo);
+                                                } else {
+                                                     hub->state = NET_HUB_TOCLOSE;  
+                                                    setNotificationConnectionOFF(hub);
                                                 }
-                                                yFifoEmpty(&chunked_not_fifo);
                                             }
                                         }
                                     }
@@ -5052,7 +5075,7 @@ static int yapiCheckLogicalName_internal(const char *name)
 static u16 yapiGetAPIVersion_internal(const char **version, const char **apidate)
 {
     if (version)
-        *version = "2.1.16695";
+        *version = "PATCH_WITH_VERSION";
     if (apidate)
         *apidate = YOCTO_API_BUILD_DATE;
 

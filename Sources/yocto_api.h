@@ -1,6 +1,6 @@
 /*********************************************************************
  *
- * $Id: yocto_api.h version 2.1.16695 (build 76695) $
+ * $Id: yocto_api.h 77650 2026-12-18 09:18:04Z seb $
  *
  * High-level programming interface, common to all modules
  *
@@ -87,6 +87,7 @@ namespace YOCTOLIB_NAMESPACE
 // internal helper function
 s64 yatoi(const char *c);
 int _ystrpos(const string& haystack, const string& needle);
+int _ystr_cmp(const string& a, const string& b);
 vector<string> _strsplit(const string& str, char delimiter);
 s32 _bincrc(const string& data, int ofs, int len);
 
@@ -613,7 +614,7 @@ public:
      * This delay impacts only the YoctoHubs and VirtualHub
      * which are accessible through the network. By default, this delay is of 20000 milliseconds,
      * but depending on your network you may want to change this delay,
-     * gor example if your network infrastructure is based on a GSM connection.
+     * for example if your network infrastructure is based on a GSM connection.
      *
      * @param networkMsTimeout : the network connection delay in milliseconds.
      * @noreturn
@@ -965,7 +966,7 @@ public:
      * If access control has been activated on the hub, virtual or not, you want to
      * reach, the URL parameter should look like:
      *
-     * http://username:password@address:port
+     * username:password@address:port
      *
      * You can call <i>RegisterHub</i> several times to connect to several machines. On
      * the other hand, it is useless and even counterproductive to call <i>RegisterHub</i>
@@ -1241,7 +1242,7 @@ public:
      * This delay impacts only the YoctoHubs and VirtualHub
      * which are accessible through the network. By default, this delay is of 20000 milliseconds,
      * but depending on your network you may want to change this delay,
-     * gor example if your network infrastructure is based on a GSM connection.
+     * for example if your network infrastructure is based on a GSM connection.
      *
      * @param networkMsTimeout : the network connection delay in milliseconds.
      * @noreturn
@@ -4362,7 +4363,7 @@ inline void yRegisterCalibrationHandler(int calibrationType, yCalibrationHandler
  * If access control has been activated on the hub, virtual or not, you want to
  * reach, the URL parameter should look like:
  *
- * http://username:password@address:port
+ * username:password@address:port
  *
  * You can call <i>RegisterHub</i> several times to connect to several machines. On
  * the other hand, it is useless and even counterproductive to call <i>RegisterHub</i>
