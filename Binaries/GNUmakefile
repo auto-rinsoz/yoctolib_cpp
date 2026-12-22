@@ -526,7 +526,7 @@ YOCTO_API_OBJS_DYN  = $(patsubst %.o, %_dyn.o,$(YOCTO_API_OBJS_STAT))
 
 YAPI_SOURCES_DIR    = $(SOURCES_DIR)yapi/
 
-YAPI_OBJS_STAT = yapi.o ystream.o yprog.o yfifo.o ykey.o yhash.o yjson.o ytcp.o ymemory.o ythread.o yjni.o yssl.o
+YAPI_OBJS_STAT = yapi.o ystream.o yprog.o yfifo.o ykey.o yhash.o yjson.o ytcp.o ymemory.o ythread.o yjni.o yssl.o rootca.o
 YAPI_OBJS_DYN   = $(patsubst %.o, %_dyn.o,$(YAPI_OBJS_STAT))
 
 MBEDTLS_OBJS_DYN   = $(patsubst %.o, %_dyn.o,$(MBEDTLS_OBJS_STAT))

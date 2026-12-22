@@ -3461,6 +3461,7 @@ int handleNetNotification(HubSt *hub, yFifoBuf* not_fifo)
         memset(value, 0, YOCTO_PUBVAL_LEN);
         if (end + 1 > (u16)sizeof(buffer)) {
             dbglog("Drop invalid short notification (too long :%d)\n", end + 1);
+            yPopFifo(not_fifo, NULL, end + 1);
             hub->notifAbsPos += end + 1;
             return 1;
         }
@@ -4038,15 +4039,15 @@ static void process_http(yThread *thread, HubSt *hub)
                                         if (endl !=0xffff){
                                             char buffer[128];
                                             if (endl > sizeof(buffer)) {
-                                                 // chunk-size line longer than the local buffer: invalid, give up
-    +                                            yPopFifo(&(hub->not_fifo), NULL, endl + 2);
-                                                 hub->state = NET_HUB_TOCLOSE;
-                                                 setNotificationConnectionOFF(hub);
+                                                // chunk-size line longer than the local buffer: invalid, give up
+                                                yPopFifo(&(hub->not_fifo), NULL, endl + 2);
+                                                hub->state = NET_HUB_TOCLOSE;
+                                                setNotificationConnectionOFF(hub);
                                             } else {
                                                 yPopFifo(&(hub->not_fifo), (u8*) buffer, endl); // get header
                                                 yPopFifo(&(hub->not_fifo),NULL, 2); // drop \r\n
                                                 u32 chunklen = decodeHex(buffer, endl);
-                                                if (chunklen > 0  && chunklen <= 0x1FFFFFFF) {
+                                                if (chunklen > 0  && chunklen <= 0xFFFD) {
                                                     chunklen += 2; // include \r\n at the end of chunk
                                                     hub->not_chunk_remaing = (int)chunklen;
                                                     // ensure we have an big enought fifo
@@ -4057,11 +4058,9 @@ static void process_http(yThread *thread, HubSt *hub)
                                                         }
                                                         u8* ptr = yMalloc(chunklen);
                                                         yFifoInit(&chunked_not_fifo, ptr, chunklen);
+                                                        chunked_not_fifo_size = chunklen;
                                                     }
                                                     yFifoEmpty(&chunked_not_fifo);
-                                                } else {
-                                                     hub->state = NET_HUB_TOCLOSE;  
-                                                    setNotificationConnectionOFF(hub);
                                                 }
                                             }
                                         }
