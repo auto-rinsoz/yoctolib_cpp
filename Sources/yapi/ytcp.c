@@ -1456,7 +1456,7 @@ int yTcpDownload(const char *host, int port, int usessl, const char *url, u8 **o
     if (YISERR(res)) {
         goto exit;
     }
-    while (expiration - yapiGetTickCount() > 0) {
+    while (expiration > yapiGetTickCount()) {
         struct timeval timeout;
         int max;
         u64 ms = expiration - yapiGetTickCount();
@@ -1596,6 +1596,7 @@ exit:
                 int data_ofs = loc_ofs + 9;
                 int end_line_ofs = ymemfind(replybuf + data_ofs, end_header - data_ofs, (u8*)"\r\n", 2);
                 if (end_line_ofs > 0) {
+                    u64 now;
                     char redirect_buff[512];
                     char *d = redirect_buff;
                     char *start = (char*)replybuf + data_ofs;
@@ -1608,8 +1609,9 @@ exit:
                         *d++ = *start++;
                     }
                     *d = 0;
-                    if (expiration > yapiGetTickCount()) {
-                        u32 remaining_ms = (u32)(expiration - yapiGetTickCount());
+                    now = yapiGetTickCount();
+                    if (expiration > now) {
+                        u32 remaining_ms = (u32)(expiration - now);
                         return yTcpDownloadEx(redirect_buff, host, port, usessl, out_buffer, remaining_ms, errmsg);
                     } else {
                         return YERR(YAPI_TIMEOUT);
