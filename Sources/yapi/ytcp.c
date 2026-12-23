@@ -3187,7 +3187,12 @@ static int ws_parseIncomingFrame(HubSt *hub, u8 *buffer, int pktlen, char *errms
 #ifdef DEBUG_WEBSOCKET
     u64 reltime = yapiGetTickCount() - hub->ws.connectionTime;
 #endif
-    YASSERT(pktlen > 0, pktlen);
+
+    if (pktlen <= 0) {
+        YSPRINTF(errmsg, YOCTO_ERRMSG_LEN, "Invalid ws packet len (%d)", pktlen);
+        return YAPI_IO_ERROR;
+    }
+
     strym.encaps = buffer[0];
     buffer++;
     pktlen--;

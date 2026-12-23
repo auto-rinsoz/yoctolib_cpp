@@ -501,6 +501,7 @@ static int do_ssl_handshake(YSSL_SOCKET yssl, int skip_cert_validation, u64 expi
 {
     int ret;
     u32 flags;
+
     while ((ret = mbedtls_ssl_handshake(yssl->ssl)) != 0) {
         if (expiration && expiration < yapiGetTickCount()) {
             return YERR(YAPI_TIMEOUT);
@@ -669,7 +670,11 @@ int yTcpOpenSSL(YSSL_SOCKET*newskt, const char *host, u16 port, int skip_cert_va
 {
     int res;
     yssl_socket_st *yssl;
-    u64 expiration = yapiGetTickCount() + mstimeout;
+    u64 expiration = 0;
+    if (mstimeout) {
+         expiration = yapiGetTickCount() + mstimeout;
+    }
+
     SSLLOG("YSSL: openssl %p [dst=%s:%d %dms]\n", newskt, host, port, mstimeout);
     yssl = yMalloc(sizeof(yssl_socket_st));
     memset(yssl, 0, sizeof(yssl_socket_st));
@@ -678,7 +683,7 @@ int yTcpOpenSSL(YSSL_SOCKET*newskt, const char *host, u16 port, int skip_cert_va
     if (res < 0) {
         return res;
     }
-
+    
     res = setup_ssl(yssl, host, skip_cert_validation, expiration, errmsg);
     if (res < 0) {
         yTcpCloseBasic(yssl->tcpskt);
