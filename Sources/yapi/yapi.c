@@ -4047,17 +4047,21 @@ static void process_http(yThread *thread, HubSt *hub)
                                                 yPopFifo(&(hub->not_fifo), (u8*) buffer, endl); // get header
                                                 yPopFifo(&(hub->not_fifo),NULL, 2); // drop \r\n
                                                 u32 chunklen = decodeHex(buffer, endl);
-                                                if (chunklen > 0  && chunklen <= 0xFFFD) {
+                                                if (chunklen > 0xFFF8u){
+                                                    // FIFO size is stored in a u16 => content size < 64KB
+                                                    hub->state = NET_HUB_TOCLOSE;
+                                                    setNotificationConnectionOFF(hub);
+                                                } else if (chunklen > 0) {
                                                     chunklen += 2; // include \r\n at the end of chunk
                                                     hub->not_chunk_remaing = (int)chunklen;
                                                     // ensure we have an big enought fifo
-                                                    if (chunked_not_fifo_size < chunklen) {
+                                                    if (chunked_not_fifo_size < (int) chunklen) {
                                                         if (chunked_not_fifo_size > 0) {
                                                             yFree(chunked_not_fifo.buff);
                                                             yFifoCleanup(&chunked_not_fifo);
                                                         }
                                                         u8* ptr = yMalloc(chunklen);
-                                                        yFifoInit(&chunked_not_fifo, ptr, chunklen);
+                                                        yFifoInit(&chunked_not_fifo, ptr, (u16) chunklen);
                                                         chunked_not_fifo_size = chunklen;
                                                     }
                                                     yFifoEmpty(&chunked_not_fifo);

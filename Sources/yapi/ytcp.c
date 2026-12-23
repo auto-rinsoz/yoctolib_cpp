@@ -3187,7 +3187,9 @@ static int ws_parseIncomingFrame(HubSt *hub, u8 *buffer, int pktlen, char *errms
 #ifdef DEBUG_WEBSOCKET
     u64 reltime = yapiGetTickCount() - hub->ws.connectionTime;
 #endif
-    YASSERT(pktlen > 0, pktlen);
+    if (pktlen < 0 || pktlen > 125) {
+        return YERR(YAPI_IO_ERROR);
+    }
     strym.encaps = buffer[0];
     buffer++;
     pktlen--;
@@ -3427,6 +3429,9 @@ static int ws_parseIncomingFrame(HubSt *hub, u8 *buffer, int pktlen, char *errms
             }
         case USB_META_ACK_UPLOAD: {
             int tcpchan = meta->uploadAck.tcpchan;
+            if (tcpchan < 0 || tcpchan >= MAX_ASYNC_TCPCHAN) {
+                return YERR(YAPI_IO_ERROR);
+            }
             yEnterCriticalSection(&hub->ws.chan[tcpchan].access);
             req = hub->ws.chan[tcpchan].requests;
             while (req != NULL && req->ws.state != REQ_OPEN) {
