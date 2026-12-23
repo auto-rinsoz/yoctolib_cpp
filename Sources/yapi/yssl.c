@@ -501,9 +501,12 @@ static int do_ssl_handshake(YSSL_SOCKET yssl, int skip_cert_validation, u64 expi
 {
     int ret;
     u32 flags;
-
+    if (expiration == 0) {
+        // ensure we return after 20 secs
+        expiration = yapiGetTickCount() + 20000;
+    }
     while ((ret = mbedtls_ssl_handshake(yssl->ssl)) != 0) {
-        if (expiration && expiration < yapiGetTickCount()) {
+        if (expiration < yapiGetTickCount()) {
             return YERR(YAPI_TIMEOUT);
         }
         if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE && ret != MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET) {
@@ -631,6 +634,7 @@ static int setup_ssl(yssl_socket_st *yssl, const char *remote_hostname, int skip
     if (server_mode) {
         res = mbedtls_ssl_conf_own_cert(yssl->ssl_conf, &srvcert, &pkey);
         if (res != 0) {
+            mbedtls_ssl_config_free(yssl->ssl_conf);
             yFree(yssl->ssl_conf);
             return FMT_MBEDTLS_ERR(res);
         }
@@ -643,13 +647,17 @@ static int setup_ssl(yssl_socket_st *yssl, const char *remote_hostname, int skip
     yssl->ssl = yMalloc(sizeof(mbedtls_ssl_context));
     mbedtls_ssl_init(yssl->ssl);
     if ((res = mbedtls_ssl_setup(yssl->ssl, yssl->ssl_conf)) != 0) {
-        yFree(yssl->ssl_conf);
+        mbedtls_ssl_free(yssl->ssl);
+        mbedtls_ssl_config_free(yssl->ssl_conf);
         yFree(yssl->ssl);
+        yFree(yssl->ssl_conf);
         return FMT_MBEDTLS_ERR(res);
     }
     if (remote_hostname && (res = mbedtls_ssl_set_hostname(yssl->ssl, remote_hostname)) != 0) {
-        yFree(yssl->ssl_conf);
+        mbedtls_ssl_free(yssl->ssl);
+        mbedtls_ssl_config_free(yssl->ssl_conf);
         yFree(yssl->ssl);
+        yFree(yssl->ssl_conf);
         return FMT_MBEDTLS_ERR(res);
     }
 
@@ -658,8 +666,10 @@ static int setup_ssl(yssl_socket_st *yssl, const char *remote_hostname, int skip
     // do handshake
     res = do_ssl_handshake(yssl, skip_cert_validation, expiration, errmsg);
     if (res < 0) {
-        yFree(yssl->ssl_conf);
+        mbedtls_ssl_free(yssl->ssl);
+        mbedtls_ssl_config_free(yssl->ssl_conf);
         yFree(yssl->ssl);
+        yFree(yssl->ssl_conf);
         return res;
     }
     return YAPI_SUCCESS;
@@ -672,7 +682,7 @@ int yTcpOpenSSL(YSSL_SOCKET*newskt, const char *host, u16 port, int skip_cert_va
     yssl_socket_st *yssl;
     u64 expiration = 0;
     if (mstimeout) {
-         expiration = yapiGetTickCount() + mstimeout;
+        expiration = yapiGetTickCount() + mstimeout;
     }
 
     SSLLOG("YSSL: openssl %p [dst=%s:%d %dms]\n", newskt, host, port, mstimeout);
@@ -681,9 +691,10 @@ int yTcpOpenSSL(YSSL_SOCKET*newskt, const char *host, u16 port, int skip_cert_va
 
     res = yTcpOpenBasic(&yssl->tcpskt, host, port, mstimeout, errmsg);
     if (res < 0) {
+        yFree(yssl);
         return res;
     }
-    
+
     res = setup_ssl(yssl, host, skip_cert_validation, expiration, errmsg);
     if (res < 0) {
         yTcpCloseBasic(yssl->tcpskt);
@@ -705,7 +716,7 @@ int yTcpAcceptSSL(YSSL_SOCKET*newskt, YSOCKET sock, char *errmsg)
     memset(yssl, 0, sizeof(yssl_socket_st));
     yssl->flags |= YSSL_TCP_SERVER_MODE;
     yssl->tcpskt = sock;
-    res = setup_ssl(yssl, NULL, 0, 0,  errmsg);
+    res = setup_ssl(yssl, NULL, 0, 0, errmsg);
     if (res < 0) {
         yFree(yssl);
         return res;

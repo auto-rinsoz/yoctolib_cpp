@@ -1,6 +1,6 @@
 # *********************************************************************
 #
-#  $Id: GNUmakefile 76139 2026-10-05 07:03:41Z seb $
+#  $Id: GNUmakefile 76959 2026-11-23 13:37:19Z seb $
 #
 #  GNU Makefile for linux and Mac OS X
 #

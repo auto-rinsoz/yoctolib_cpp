@@ -1442,9 +1442,8 @@ int yTcpDownload(const char *host, int port, int usessl, const char *url, u8 **o
     int replybufsize = 512;
     int replysize = 0;
     fd_set fds;
-    u64 expiration;
+    u64 expiration = yapiGetTickCount() + (mstimeout ? mstimeout : YIO_DEFAULT_TCP_TIMEOUT);
     int open_res;
-    expiration = yapiGetTickCount() + mstimeout;
     open_res = yTcpOpenMulti(&skt, host, port, usessl, mstimeout, errmsg);
     if (open_res < 0) {
         yFree(replybuf);
@@ -3223,6 +3222,9 @@ static int ws_parseIncomingFrame(HubSt *hub, u8 *buffer, int pktlen, char *errms
         if (strym.tcpchan > 3) {
             dbglog("WS: Unexpected frame for tcpChan %d (TCP_ASYNCCLOSE)\n", strym.tcpchan);
             return YAPI_IO_ERROR;
+        }
+        if (pktlen < 1) {
+            return YERRMSG(YAPI_IO_ERROR,"Incorrect TCP_ASYNCCLOSE frame (short packet)");
         }
         yEnterCriticalSection(&hub->ws.chan[strym.tcpchan].access);
         req = hub->ws.chan[strym.tcpchan].requests;
