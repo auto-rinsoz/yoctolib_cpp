@@ -1,6 +1,6 @@
 /*********************************************************************
  *
- * $Id: ytcp.c 77706 2026-12-22 09:12:53Z seb $
+ * $Id: ytcp.c 77719 2026-12-23 10:40:27Z seb $
  *
  * Implementation of a client TCP stack
  *
@@ -1426,7 +1426,7 @@ static int yTcpDownloadEx(const char *url, const char *default_host, int default
 #if 0
     dbglog("URL: yTcpDownloadEx %s %s:%d %s\n", use_ssl ?"https":"http", host, portno, path);
 #endif
-    res = yTcpDownload(host, portno, use_ssl, path, out_buffer, mstimeout, errmsg);
+    res = yTcpDownload(host, portno, use_ssl,  path ? path : "/", out_buffer, mstimeout, errmsg);
     if (path) {
         yFree((char *)path);
     }
