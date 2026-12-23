@@ -414,6 +414,7 @@ int yTcpDownloadSSLCert(const char *host, int port, u64 mstimeout, u8 *buffer, u
         chain = chain->next;
     }
     if (chain == NULL) {
+        yTcpCloseSSL(sslSkt);
         return YERRMSG(YAPI_SSL_ERROR, "Unable to get remote certificate");
     }
     written = 0;
@@ -619,6 +620,7 @@ static int setup_ssl(yssl_socket_st *yssl, const char *remote_hostname, int skip
                                       MBEDTLS_SSL_PRESET_DEFAULT);
 
     if (res != 0) {
+        mbedtls_ssl_config_free(yssl->ssl_conf);
         yFree(yssl->ssl_conf);
         return FMT_MBEDTLS_ERR(res);
     }

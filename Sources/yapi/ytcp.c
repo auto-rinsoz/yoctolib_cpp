@@ -1442,6 +1442,7 @@ int yTcpDownload(const char *host, int port, int usessl, const char *url, u8 **o
     int replybufsize = 512;
     int replysize = 0;
     fd_set fds;
+    u64 now;
     u64 expiration = yapiGetTickCount() + (mstimeout ? mstimeout : YIO_DEFAULT_TCP_TIMEOUT);
     int open_res;
     open_res = yTcpOpenMulti(&skt, host, port, usessl, mstimeout, errmsg);
@@ -1456,10 +1457,10 @@ int yTcpDownload(const char *host, int port, int usessl, const char *url, u8 **o
     if (YISERR(res)) {
         goto exit;
     }
-    while (expiration > yapiGetTickCount()) {
+    while (expiration > (now = yapiGetTickCount())) { 
         struct timeval timeout;
         int max;
-        u64 ms = expiration - yapiGetTickCount();
+        u64 ms = expiration - now;
         memset(&timeout, 0, sizeof(timeout));
         timeout.tv_sec = (long)ms / 1000;
         timeout.tv_usec = (int)(ms % 1000) * 1000;
@@ -1576,6 +1577,9 @@ exit:
                         *pt = 0;
                         chunklen = decodeHex(buffer, nbdigit);
                         if (chunklen > (u32)(d - p)) {
+                            yFree(newdata);
+                            yFree(replybuf);
+                            *out_buffer = NULL;
                             return YERRMSG(YAPI_IO_ERROR, "Invalid chunk encoding");
                         }
                         if (chunklen) {
@@ -1609,11 +1613,13 @@ exit:
                         *d++ = *start++;
                     }
                     *d = 0;
+                    yFree(replybuf);
                     now = yapiGetTickCount();
                     if (expiration > now) {
                         u32 remaining_ms = (u32)(expiration - now);
                         return yTcpDownloadEx(redirect_buff, host, port, usessl, out_buffer, remaining_ms, errmsg);
                     } else {
+                        *out_buffer = NULL;
                         return YERR(YAPI_TIMEOUT);
                     }
                 }
@@ -4185,7 +4191,7 @@ void process_ws(yThread *thread, HubSt *hub)
                         }
                         // append
                         yPopFifo(&hub->ws.mainfifo, (u8*)buffer + buffer_ofs, pktlen);
-                        if (mask) {
+                        if (mask && pktlen) {
                             int i;
                             for (i = 0; i < (pktlen + 1 + 3) >> 2; i++) {
                                 buffer[buffer_ofs + i] ^= mask;
