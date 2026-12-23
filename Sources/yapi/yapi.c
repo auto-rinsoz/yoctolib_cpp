@@ -1,6 +1,6 @@
 /*********************************************************************
  *
- * $Id: yapi.c 77709 2026-12-22 11:21:30Z seb $
+ * $Id: yapi.c 77712 2026-12-22 15:39:28Z mvuilleu $
  *
  * Implementation of public entry points to the low-level API
  *
@@ -2526,12 +2526,12 @@ static int yhubUseBestProto(HubSt *hub, char *errmsg)
 int LoadInfoJson(HubSt *hub, u32 mstimeout, char *errmsg)
 {
     // look for info.json file
-    char info_url[128];
+    char info_url[512];
     u8 *info_data;
     int res, retry;
     int use_ssl_socket = 0;
     u16 port = hub->url.portno;
-    YSPRINTF(info_url, 512, "%s/info.json", hub->url.subdomain);
+    YSPRINTF(info_url, sizeof(info_url), "%s/info.json", hub->url.subdomain);
     if (hub->url.proto == PROTO_SECURE || hub->url.proto == PROTO_SECURE_HTTP || hub->url.proto == PROTO_SECURE_WEBSOCKET) {
         use_ssl_socket = 1;
     }

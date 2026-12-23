@@ -61,7 +61,6 @@
 #include "yssl.h"
 
 
-
 #ifndef NO_YSSL
 
 #ifdef WINDOWS_API
@@ -255,6 +254,7 @@ const char *mbedtls_ssl_named_group_to_str(uint16_t in)
 #endif
 
 #define ADD_DEFAULT_X509_CERTS
+
 int yTcpInitSSL(char *errmsg)
 {
     psa_status_t status;
@@ -283,8 +283,8 @@ int yTcpInitSSL(char *errmsg)
     mbedtls_x509_crt_init(&srvcert);
     mbedtls_pk_init(&pkey);
 #ifdef ADD_DEFAULT_X509_CERTS
-    for (i = 0; i < yrootca_count;i++) {
-        int ret = mbedtls_x509_crt_parse(&cachain, (const unsigned char*)yrootca_list[i].der,yrootca_list[i].der_len);
+    for (i = 0; i < yrootca_count; i++) {
+        int ret = mbedtls_x509_crt_parse(&cachain, (const unsigned char*)yrootca_list[i].der, yrootca_list[i].der_len);
         if (ret != 0) {
             FMT_MBEDTLS_ERR(ret);
             dbglog("Unable to import root ca (error: %s)\n", errmsg);
@@ -411,7 +411,7 @@ int yTcpDownloadSSLCert(const char *host, int port, u64 mstimeout, u8 *buffer, u
     res = YAPI_SUCCESS;
     // root ca is at the end of the chain
     while (chain != NULL && chain->next != NULL) {
-         chain = chain->next;
+        chain = chain->next;
     }
     if (chain == NULL) {
         return YERRMSG(YAPI_SSL_ERROR, "Unable to get remote certificate");
@@ -437,7 +437,7 @@ int yTcpDownloadSSLCert(const char *host, int port, u64 mstimeout, u8 *buffer, u
             maxsize -= (u32)written;
         }
     }
-   
+
     yTcpCloseSSL(sslSkt);
     return res;
 }
@@ -497,12 +497,14 @@ static int mbedtls_yread(void *ctx, unsigned char *buf, size_t avail)
 #define CAN_BE_SOLVED_BY_SEC_OPTIONS 1
 #define CAN_BE_SOLVED_BY_ADD_CERT 2
 
-static int do_ssl_handshake(YSSL_SOCKET yssl, int skip_cert_validation, char *errmsg)
+static int do_ssl_handshake(YSSL_SOCKET yssl, int skip_cert_validation, u64 expiration, char *errmsg)
 {
     int ret;
     u32 flags;
-
     while ((ret = mbedtls_ssl_handshake(yssl->ssl)) != 0) {
+        if (expiration && expiration < yapiGetTickCount()) {
+            return YERR(YAPI_TIMEOUT);
+        }
         if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE && ret != MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET) {
             return FMT_MBEDTLS_ERR(ret);
         }
@@ -598,7 +600,7 @@ static int do_ssl_handshake(YSSL_SOCKET yssl, int skip_cert_validation, char *er
     return YAPI_SUCCESS;
 }
 
-static int setup_ssl(yssl_socket_st *yssl, const char *remote_hostname, int skip_cert_validation, char *errmsg)
+static int setup_ssl(yssl_socket_st *yssl, const char *remote_hostname, int skip_cert_validation, u64 expiration, char *errmsg)
 {
     int res;
     int server_mode = yssl->flags & YSSL_TCP_SERVER_MODE;
@@ -653,7 +655,7 @@ static int setup_ssl(yssl_socket_st *yssl, const char *remote_hostname, int skip
     mbedtls_ssl_set_bio(yssl->ssl, yssl, mbedtls_ysend, mbedtls_yread, NULL);
 
     // do handshake
-    res = do_ssl_handshake(yssl, skip_cert_validation, errmsg);
+    res = do_ssl_handshake(yssl, skip_cert_validation, expiration, errmsg);
     if (res < 0) {
         yFree(yssl->ssl_conf);
         yFree(yssl->ssl);
@@ -667,7 +669,7 @@ int yTcpOpenSSL(YSSL_SOCKET*newskt, const char *host, u16 port, int skip_cert_va
 {
     int res;
     yssl_socket_st *yssl;
-
+    u64 expiration = yapiGetTickCount() + mstimeout;
     SSLLOG("YSSL: openssl %p [dst=%s:%d %dms]\n", newskt, host, port, mstimeout);
     yssl = yMalloc(sizeof(yssl_socket_st));
     memset(yssl, 0, sizeof(yssl_socket_st));
@@ -677,8 +679,9 @@ int yTcpOpenSSL(YSSL_SOCKET*newskt, const char *host, u16 port, int skip_cert_va
         return res;
     }
 
-    res = setup_ssl(yssl, host, skip_cert_validation, errmsg);
+    res = setup_ssl(yssl, host, skip_cert_validation, expiration, errmsg);
     if (res < 0) {
+        yTcpCloseBasic(yssl->tcpskt);
         yFree(yssl);
         return res;
     }
@@ -697,7 +700,7 @@ int yTcpAcceptSSL(YSSL_SOCKET*newskt, YSOCKET sock, char *errmsg)
     memset(yssl, 0, sizeof(yssl_socket_st));
     yssl->flags |= YSSL_TCP_SERVER_MODE;
     yssl->tcpskt = sock;
-    res = setup_ssl(yssl, NULL, 0, errmsg);
+    res = setup_ssl(yssl, NULL, 0, 0,  errmsg);
     if (res < 0) {
         yFree(yssl);
         return res;

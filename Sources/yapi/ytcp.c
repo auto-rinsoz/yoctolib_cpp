@@ -3187,9 +3187,7 @@ static int ws_parseIncomingFrame(HubSt *hub, u8 *buffer, int pktlen, char *errms
 #ifdef DEBUG_WEBSOCKET
     u64 reltime = yapiGetTickCount() - hub->ws.connectionTime;
 #endif
-    if (pktlen < 0 || pktlen > 125) {
-        return YERR(YAPI_IO_ERROR);
-    }
+    YASSERT(pktlen > 0, pktlen);
     strym.encaps = buffer[0];
     buffer++;
     pktlen--;
@@ -4172,6 +4170,10 @@ void process_ws(yThread *thread, HubSt *hub)
                         }
                         // drop frame header
                         yPopFifo(&hub->ws.mainfifo, NULL, hdrlen);
+                        if (buffer_ofs + pktlen > (int)sizeof(buffer)) {
+                            res = YERRMSG(YAPI_IO_ERROR, "WebSocket message too long");
+                            break;
+                        }
                         // append
                         yPopFifo(&hub->ws.mainfifo, (u8*)buffer + buffer_ofs, pktlen);
                         if (mask) {
