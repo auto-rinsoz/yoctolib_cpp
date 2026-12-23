@@ -1427,6 +1427,9 @@ static int yTcpDownloadEx(const char *url, const char *default_host, int default
     dbglog("URL: yTcpDownloadEx %s %s:%d %s\n", use_ssl ?"https":"http", host, portno, path);
 #endif
     res = yTcpDownload(host, portno, use_ssl, path, out_buffer, mstimeout, errmsg);
+    if (path) {
+        yFree((char *)path);
+    }
     if (host && host != default_host) {
         yFree((char *)host);
     }
@@ -1598,7 +1601,7 @@ exit:
             int loc_ofs = ymemfind(replybuf, res, (u8*)"Location:", 9);
             if (loc_ofs > 0 && end_header > 0 && loc_ofs < replysize && end_header < replysize && loc_ofs < end_header) {
                 int data_ofs = loc_ofs + 9;
-                int end_line_ofs = ymemfind(replybuf + data_ofs, end_header - data_ofs, (u8*)"\r\n", 2);
+                int end_line_ofs = ymemfind(replybuf + data_ofs, end_header + 2 - data_ofs, (u8*)"\r\n", 2);
                 if (end_line_ofs > 0) {
                     u64 now;
                     char redirect_buff[512];
